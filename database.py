@@ -3,14 +3,14 @@ Database layer for Reviews Analyzer
 SQLite database for approved students, admins, services, reviews and problems.
 
 Install: no extra packages required (uses Python's sqlite3).
-Passwords must be hashed by the authentication layer (e.g. Argon2/bcrypt)
+Passwords must be hashed by the authentication layer (e.g. PBKDF2/Argon2/bcrypt)
 before passing password_hash to this module. Never store plain-text passwords.
 """
 
-from pathlib import Path
 from contextlib import contextmanager
+from pathlib import Path
 import sqlite3
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, Sequence
 
 DB_PATH = Path(__file__).resolve().with_name("database.db")
 
@@ -281,6 +281,14 @@ def update_service_status(service_id, is_active):
         return cursor.rowcount == 1
 
 
+def delete_service(service_id):
+    with db_connection() as conn:
+        cursor = conn.execute("""
+            DELETE FROM services WHERE service_id = ?
+        """, (service_id,))
+        return cursor.rowcount == 1
+
+
 # -------------------- Review operations --------------------
 
 def insert_review(user_id, service_id, rating, feedback=None):
@@ -419,13 +427,9 @@ def list_tables():
             """)
         ]
 
-if __name__ == "__main__":
-    import importlib.util
-    from pathlib import Path
 
-    _spec = importlib.util.spec_from_file_location("logic", Path(__file__).with_name("(b)logic.py"))
-    logic = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(logic)
+if __name__ == "__main__":
+    import logic
 
     create_tables()
     insert_services()
@@ -434,10 +438,7 @@ if __name__ == "__main__":
     test_email = "student.test2@example.com"
     test_password = "TestPass123!"
 
-    insert_students([
-        (test_ssn, "Test Student", test_email)
-    ])
-
+    insert_students([(test_ssn, "Test Student", test_email)])
     password_hash = logic.hash_password(test_password)
 
     with db_connection() as conn:
