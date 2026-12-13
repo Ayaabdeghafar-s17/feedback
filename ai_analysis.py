@@ -1,63 +1,76 @@
-from dotenv import load_dotenv
-from google import genai
+try:
+    from dotenv import load_dotenv
+    load_dotenv(override=True)
+except ImportError:
+    pass
 
-load_dotenv(override=True)
+try:
+    from google import genai
+    from google.genai import types
+except ImportError :
+       genai, types = None, None
 
+import time
 
 def get_suggestion(issue, complaints):
     complaints_text = "\n".join(complaints)
     prompt = (
         f"students complained about {issue}. their reviews :\n{complaints_text}\n"
-        "Give 2 short suggestions to fix this. Plain text only, no introduction, no ** symbols."
+        f"Give 2 short suggestions to improve this."
     )
-    try:
-        client = genai.Client()
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-        )
-        return response.text
-    except Exception as e:
-        print("AI Error :", e)
+
+    if genai is None:
         return f"Please review and improve: {issue}"
+
+    client = genai.Client(http_options=types.HttpOptions(timeout=60000))
+
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model="gemini-4-hydrogen",
+                contents=prompt,
+            )
+            if response.text:
+                return response.text
+        except Exception as e:
+            print(f"AI Error (attempt {attempt + 1}): {e}")
+            time.sleep(3 * (attempt + 1))
+
+    return f"Please review and improve: {issue}"
 
 
 def group_complaints(problems):
-    complaints = {}
+    complaints={}
     for p in problems:
-        if p["status"] != "solved":
-            service = p["service_id"]
-            if service not in complaints:
-                complaints[service] = []
+        if p["status"]!="solved":
+            service=p["service_id"]
+            if service  not in complaints:
+                complaints[service]=[]
             complaints[service].append(p["text"])
     return complaints
 
 
-def get_count(result):
+def get_count(result ):
     return result[1]
 
-
-def analyze(problems, reviews, service_names=None):
-    service_names = service_names or {}
-    complaints = group_complaints(problems)
+def analyze(problems,reviews):
+    complaints=group_complaints(problems)
     for r in reviews:
-        if r["sentiment"] == "negative" and r["text"]:
-            service = r["service_id"]
+        if r["sentiment"]=="negative" and r["text"]:
+            service=r["service_id"]
             if service not in complaints:
-                complaints[service] = []
+                complaints[service]=[]
             complaints[service].append(r["text"])
-
-    results = []
-    for service, texts in complaints.items():
-        issue_label = service_names.get(service, "a college service")
-        suggestion = get_suggestion(issue_label, texts)
-        results.append((service, len(texts), suggestion))
-
-    results.sort(key=get_count, reverse=True)
+    results=[]
+    
+    for service , texts in complaints.items():
+        suggestion=get_suggestion("a college service",texts)
+        results.append((service,len(texts),suggestion))
+    results.sort(key=get_count , reverse=True)
     return results
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     problems = [
         {"service_id": 1, "text": "wifi is slow", "status": "pending"},
         {"service_id": 2, "text": "no chairs", "status": "pending"},
