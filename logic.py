@@ -170,7 +170,6 @@ def remove_service(service_id, role):
     for p in get_problems():
         if p["service_id"] == service_id:
             return "الخدمة عليها مشاكل، اقفليها بدل ما تمسحيها"
-    # delete_service لازم تكون موجودة في database.py
     if not hasattr(database, "delete_service"):
         return "مسح الخدمة مش متاح في الداتا بيز حالياً، اقفليها بدل ما تمسحيها"
     if database.delete_service(service_id):
@@ -398,7 +397,8 @@ def get_report():
     الأفضل تتنادى من زرار. لو الـ AI مش شغال بيرجع قايمة فاضية."""
     try:
         import ai_analysis
-        return ai_analysis.analyze(get_problems(), get_reviews())
+        service_map = {s["id"]: s["name"] for s in get_all_services()}
+        return ai_analysis.analyze(get_problems(), get_reviews(), service_names=service_map)
     except Exception as error:
         print("AI report error:", error)
         return []
